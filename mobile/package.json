@@ -32,6 +32,6 @@
     "react-native-web": "^0.21.4"
   },
   "overrides": {
-    "minimatch": "^11.0.9"
+    "minimatch": "^11.0.10"
   }
 }
