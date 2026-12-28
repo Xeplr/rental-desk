@@ -77,7 +77,8 @@ Replace the bold parts. Add behaviour in the same message if you want it — "a 
 - **Records live in real tables, one column per field — never JSON.** A screen's design is the only JSON, in the `factory_screens` table.
 - **Never rename a field that is already a column** — it would drop the column and its data. Add a new field instead.
 - A published screen's design lives in the **database**. Editing its `.screen.json` changes nothing afterwards: publish the change in Configure UI → Forms.
-- Every data address is under `/api` (a page and a data path must never collide). New routes go in `api/routes/index.js`, and `ui/vite.config.js` must proxy their prefix.
+- Every data address is under `/api` (a page and a data path must never collide). New routes go in `api/routes/index.js` (a new router is a `mounts()` entry), and `ui/vite.config.js` must proxy their prefix.
+- **Every route is in the auth catalog:** `api/routes/catalog.js` lists each one with its group, `api/migrations-auth/` maps each group to the roles that use it, and `npm test` in `api/` (`test/catalog.test.js`, from the real routers and migrations) fails on any gap. Auth runs `AUTH_ROUTES=closed`, so a route missing there is refused to everyone (403 `NOT_IN_CATALOG` / `NOT_MAPPED`).
 - Designing and publishing are **Super Admin only** (`api/routes/access.js`); every other route checks the permission catalog.
 - The browser is not a security boundary: anything that must hold goes in a server function, named in the screen's events.
 - Hooks and models are **methods** calling `super` — never arrow-function properties.

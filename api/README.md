@@ -12,6 +12,7 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 | `npm run migrate:auth` | apply new `migrations-auth/*.sql` (a new menu row, say), then restart sign-in |
 | `npm run db:encrypt` | redo the encrypted database connection |
 | `npm run check-env` | check every required setting is present |
+| `npm test` | every route is in the auth catalog and reaches the roles that use it (`test/catalog.test.js`; needs the local Postgres) |
 | `npx xeplr-factory screens screens/<form>/<form>.entity.json -o screens/<form> --no-pages` | a form's screens, server functions and model from its spec |
 | `npx xeplr-factory validate <screen>.json` | check a screen document |
 
@@ -22,7 +23,8 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 | `development.env` | every setting — ports, the encrypted connection, `REDIS_PREFIX`, secrets, the super admin, email |
 | `env.required.js` | the settings that must be present; the API refuses to start and names any that are missing |
 | `app.js` | the Express app: the auth gate, and the routes |
-| `routes/index.js` | this app's own routes — every data address under `/api` |
+| `routes/index.js` | this app's own routes — every data address under `/api` — and `mounts()`, every router with its catalog |
+| `routes/catalog.js` | every route, by group, registered with auth at startup. Auth runs `AUTH_ROUTES=closed`: a route with no row or no role is refused, and `npm test` fails first |
 | `routes/access.js` | who may design and publish forms (Super Admin) |
 | `screens/` | the forms this app ships with: per form, its spec, list and edit screens, server functions and model — registered in `screens/index.js` |
 | `functions/` | this app's functions — the code screens' events and flows' `decide` pick by name — registered with `@xeplr/actions` by event, loaded at startup |
@@ -41,6 +43,7 @@ The API (`@xeplr/base-apis`) and the sign-in service (`@xeplr/auth`), with this 
 | `RENTAL_DESK_CONNECTION`, `AUTH_DB_CONNECTION_INFO_ENCRYPTED` | the database, encrypted — `npm run db:encrypt` |
 | `DB_API`, `AUTH_DB_NAME` | the two database names — never guessed |
 | `AUTH_SUPER_ADMIN_EMAIL` / `_PASSWORD` | the first account — created once, when the sign-in database is first set up |
+| `AUTH_ROUTES` | `closed`: the sign-in service refuses any route that is not in the catalog or has no role mapped (`403 NOT_IN_CATALOG` / `NOT_MAPPED`), Super Admin included |
 | `AUTH_TENANT_HEADER` | `none`: one set of roles for everyone. A multi-tenant app names its company header (e.g. `x-company-id`), so a role made inside a company belongs to it |
 | `AUTH_ACTIVATION_URL`, `AUTH_INVITE_URL`, `AUTH_RESET_URL` | the UI pages the emailed links open; the token is appended. The reset address is never taken from the request |
 | `AUTH_REGISTER_ROLES` | the role a new sign-up gets when activated (`Viewer`). **Required to register:** unset, or naming a role that does not exist, and registration is refused |

@@ -1,5 +1,4 @@
 var createApp = require('@xeplr/base-apis/express');
-var factory = require('@xeplr/factory');
 var routes = require('./routes');
 var access = require('./routes/access');
 
@@ -11,7 +10,13 @@ var memberGate = access.anyone;
 // default could only ever fire in a process that skipped that check.
 var port = process.env.RENTAL_DESK_PORT;
 
+// The only exception, and it earns it: a health check has no token to send.
+// Prefixes, so '/health' also covers '/health/anything'.
+var PUBLIC_PATHS = ['/health'];
+
 module.exports = buildApp;
+// test/catalog.test.js checks these are exactly the catalogs' public routes.
+module.exports.publicPaths = PUBLIC_PATHS;
 // bin/www hands the same gate to the flows router it starts (workflow.js).
 module.exports.memberGate = memberGate;
 
@@ -21,32 +26,13 @@ function buildApp(extraRoutes) {
     // AUTH_URL. This app names no `middleware` of its own — it takes the
     // framework's gate rather than writing one.
     auth: {
-      // The only exception, and it earns it: a health check has no token to
-      // send. Prefixes, so '/health' also covers '/health/anything'.
-      publicPaths: ['/health']
+      publicPaths: PUBLIC_PATHS
     },
     log: { logDir: process.env.LOG_DIR || './logs' },
-    routes: Object.assign({}, extraRoutes || {}, {
-      '/': routes,
-
-      // THE SCREENS — every form, one set of routes:
-      //   /api/factory/screens/...   designs: load, save draft, publish
-      //   /api/factory/records/...   a screen's records: list, one, save, delete
-      //
-      // access: true — each route answers only a caller whose permissions name
-      // it ("Save factory record", "Publish factory screen", ...). Granted to
-      // Super Admin and CompanyAdmin (everything), Creator (use the screens) and
-      // Viewer (read) by node_modules/@xeplr/factory/migrations-auth.
-      '/api': factory.router({
-        access: true,
-        auth: {
-          view: memberGate,
-          write: memberGate,
-          // Designing, new forms and publishing change tables: Super Admin
-          // only (routes/access.js).
-          design: [memberGate, access.superAdminOnly]
-        }
-      })
-    })
+    // Every router with its catalog (routes/index.js mounts(),
+    // routes/catalog.js): what each serves is registered with auth at
+    // startup, and auth runs AUTH_ROUTES=closed — a route it has no row for
+    // is refused. test/catalog.test.js keeps the two equal.
+    routes: Object.assign({}, extraRoutes || {}, routes.mounts({ memberGate: memberGate }))
   });
 }
