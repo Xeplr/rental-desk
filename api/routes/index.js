@@ -34,8 +34,50 @@ router.get('/whoami', function(req, res) {
 //   var { genericRoute } = require('@xeplr/base-apis');
 //   router.use('/api/things', genericRoute({ key: 'thing', model: require('../models').Thing }));
 
-// Flows: @xeplr/workflow-api, at /api/workflow, running inside this API (see
-// routes/flows.js and workflow.js).
-router.use('/api/workflow', require('./flows'));
+// ── every router, each mounted TOP-LEVEL with its catalog ───────────────
+//
+// mounts() gives app.js every router with what it serves (routes/catalog.js,
+// the packages' own), so @xeplr/base-apis registers each route with auth at
+// startup, mount prefix in front. A router nested with router.use() here
+// would be registered under no path — so none is: each is its own mount, and
+// a new router is a new entry below with its catalog in routes/catalog.js.
+//
+//   /api/workflow    Flows: @xeplr/workflow-api, running inside this API
+//                    (routes/flows.js, workflow.js)
+//   /api             THE SCREENS (@xeplr/factory): /api/factory/screens/...
+//                    (designs) and /api/factory/records/... (their records)
+//   /                /health, /, /whoami (above)
+var catalog = require('./catalog');
+
+/**
+ * @param {{ memberGate: Function }} opts  the screens' membership gate (app.js)
+ * @returns {Object<string, { router, catalog }>}
+ */
+function mounts(opts) {
+  var memberGate = opts.memberGate;
+  var access = require('./access');
+  return {
+    '/api/workflow': { router: require('./flows'), catalog: catalog.workflow },
+    // access: true — each route answers only a caller whose permissions name
+    // it ("Save factory record", "Publish factory screen", ...). Granted to
+    // Super Admin and CompanyAdmin (everything), Creator (use the screens) and
+    // Viewer (read) by node_modules/@xeplr/factory/migrations-auth.
+    '/api': {
+      router: require('@xeplr/factory').router({
+        access: true,
+        auth: {
+          view: memberGate,
+          write: memberGate,
+          // Designing, new forms and publishing change tables: Super Admin
+          // only (routes/access.js).
+          design: [memberGate, access.superAdminOnly]
+        }
+      }),
+      catalog: catalog.factory
+    },
+    '/': { router: router, catalog: catalog.base }
+  };
+}
 
 module.exports = router;
+module.exports.mounts = mounts;
